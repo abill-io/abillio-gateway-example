@@ -467,6 +467,10 @@ main.office { width: min(960px, 100% - 2 * var(--gutter)); }
 
 /* The popup's last page: one short card. */
 main.one-col { width: min(720px, 100% - 2 * var(--gutter)); }
+/* The return page: one short message, centred in the window rather than
+   pinned under the header. */
+main.centered { display: flex; align-items: center; justify-content: center; min-height: 70dvh; }
+main.centered .panel { max-width: 520px; text-align: center; }
 
 /* A numbered marker per step keeps its place in the sequence.
    minmax(0, 1fr): a step is never wider than the column, however long a JSON
