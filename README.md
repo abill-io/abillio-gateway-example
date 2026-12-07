@@ -204,8 +204,9 @@ types away from the next:
 - At 03:00 Riga time every night the walk starts over, as **Start over** does,
   and the trace is cleared with it.
 
-The `GET /engagements/?search=<address>` lookup still shows the address in the
-trace's path, which is why only `@example.com` is taken. Use test details in
+The trace shows request paths as they are, so the
+`GET /engagements/?search=<address>` lookup still shows the typed address there:
+that is why the public demo takes only an `@example.com` address. Use test details in
 the popup; the join page says the same.
 
 ## Keep it safe
