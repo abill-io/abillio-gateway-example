@@ -21,8 +21,12 @@ timestamp + account + method + full_path_with_query + serialized_body
 - `timestamp`: Unix seconds, as sent in `X-API-Timestamp`.
 - `account`: exactly `X-Account`, or the empty string when omitted.
 - `method`: the request's uppercase HTTP method.
-- `full_path_with_query`: includes `/company-api/v1`, the exact trailing slash
-  and the encoded query string; it excludes the origin.
+- `full_path_with_query`: the whole path from the host, exactly as sent,
+  with the encoded query string and the exact trailing slash:
+  `/company-api/v1/engagements/?limit=50`, not `/engagements/?limit=50`. The
+  guide writes paths relative to its Base (`GET /me/session/`); prefix the
+  Base's path before signing. It excludes the origin
+  ([authentication](https://backend.abillio.dev/company-api/#auth)).
 - `serialized_body`: exactly what is sent, or the empty string for no body.
 
 Send `X-API-Key`, `X-API-Timestamp` and the hexadecimal Ed25519 signature in
@@ -58,6 +62,29 @@ documents a sample limitation: route-level authorization checks can refuse a
 replay after the original action succeeded. A 401/403/404 following an unknown
 outcome requires reconciliation, not an automatic key reset.
 
+Two retry limits to design around: `Idempotency-Key` does not cover a
+multipart upload (the CSV bulk invite) – guard it with your own operation
+record – and a mutation's key is spent whatever it answered, so a refused
+replay is resolved by reading back, never by resending under the same key.
+
+## 2a. Errors and list shapes
+
+One error envelope, `{"error": {code, message, field_errors, field_details,
+capability, blockers, request_id}}`; branch on `code`, never on `message`
+([errors](https://backend.abillio.dev/company-api/#errors)). `field_errors` has two shapes: a rule's
+refusal (`400`, e.g. `issued_date_not_today`, `validation_failed`) is an
+object of field → message; a schema refusal (`422 validation_failed`) is a list
+of `{path, message, code}` whose `path` starts with `payload.` for the body.
+Read both. A field the endpoint does not take is a `422` (there is no discount
+field on the company API's invoices, for example). The OpenAPI document
+describes every `422` as `ErrorEnvelopeOut`; an older document named a bare
+`ValidationError` list the server never sent, so regenerate a client built
+from one.
+
+Most lists are paged `{items, count, count_is_estimate}` with `limit`/`offset`,
+but seven short reads answer a bare array; take each response's shape from the
+schema rather than one generic pager.
+
 Persist the full request, including generated dates, client ID, destination
 and webhook secret. Recomputing any of these on retry may change the body.
 “Start over” clears the demo's local walk; it is not production reconciliation
@@ -83,6 +110,8 @@ link after a requirement reopens is `steps/02b-requirements.ts` (README step 2b)
   A message or return-page visit must not itself authorize issuing or payment.
 - Handle popup blocking, closing, expired links and a failed status request
   with an explicit next action and bounded polling.
+- A new link for an address whose engagement you suspended is refused with
+  `409 engagement_suspended`; reinstate the engagement first.
 
 For an update session, check its `purpose` and the documented completion state.
 Do not reuse the demo's first-onboarding shortcut that stops on `can_be_paid`:
@@ -133,6 +162,19 @@ quantities, an explicit currency, and supported unit codes. Use the returned
 invoice totals; do not reproduce tax or fee calculations from the sandbox
 example. Keep balances separate by currency and serving company.
 
+Draft fields that surprise ([issuing](https://backend.abillio.dev/company-api/#issuing)):
+
+- `issued_date`: leave it out, or send today (a day either side is taken) or
+  the draft's own date; any other date is `400 issued_date_not_today`. Issuing
+  moves the date to the issue day.
+- `kind` left out is `final` when the buyer is the company itself, `advance`
+  for a third-party client.
+- `service_slug` on a line picks the freelancer's service
+  (`GET /engagements/{id}/services/`); an unknown one is a `400`.
+- The draft create accepts and ignores `payout_method_id`, `auto_payout`,
+  `relationship_id`, `project_id` and `send_to_accounting`: the freelancer's
+  payout settings are theirs. Do not build on them.
+
 Store the draft ID before issuing, so retrying issue cannot create another
 draft. Present all `error.blockers` when issuing is refused. Payment readiness
 alone does not prove permission to issue.
@@ -145,7 +187,10 @@ Paying an invoice and sending the freelancer's payout are separate actions.
 Automatic payout may be blocked or absent. Match a returned payout to the
 invoice, show waiting/failed/returned states, and do not create a manual payout
 as a fallback without checking the documented flow and existing transfers.
-Read the [payout guide](https://backend.abillio.dev/company-api/#paying) first.
+Read the [payout guide](https://backend.abillio.dev/company-api/#paying) first. A payout the platform
+refuses names why in `error.code`: `payouts_disabled`, `payouts_blocked`,
+`screening_pending`, or `payout_monthly_limit` past an allowance; show the
+reason, and nothing was written.
 
 ## 5. Webhooks and read-back
 
@@ -171,6 +216,23 @@ Read `lib/webhooks.ts`, `steps/05-events.ts` and the receiver in `server.ts`.
 6. Treat events as prompts to read current resource state. Duplicate, delayed
    or reordered delivery must not regress invoice or payout status.
 
+Take `event_types` from `GET /accounts/notifications/event-types` (each
+row's `key`): a type that does not exist is saved and simply never fires.
+Events outside `engagement.*` carry their own ids – `relationship.accepted`
+its `relationship_uuid`, `wallet.deposit_received` its `wallet_uuid`,
+`wallet.auto_payout_blocked` its `invoice_uuid`; `kyc.expiring_soon` names
+your `engagement_id` and the `freelancer_account_id` (since 2026-12-07).
+`document.pending` carries `effect`: `before_send`, `holds_payout`,
+`at_payment` or `informational` (there is no `holds_payment`). See the
+guide's [events table](https://backend.abillio.dev/company-api/#webhooks).
+
+A failed delivery is retried ten times, 1, 2, 4, 8, 16 and 32 minutes and then
+1, 2, 4 and 8 hours apart (about 16 hours); the account owner is e-mailed once
+nothing has got through for 24 hours, and the channel is switched off after
+three days. Re-enable it (`PATCH` the channel with `is_enabled: true`) after
+fixing the receiver; answer `2xx` to a signed delivery you do not route on,
+because a `4xx` counts as a failure.
+
 Subscribe only to the events the feature needs. Connect the receiver before
 the first invitation when possible. If polling is used, distinguish observed
 changes from delivered events and bound retry intervals.
@@ -183,7 +245,7 @@ changes from delivered events and bound retry intervals.
 | Public `/`, `/api/state` and `/api/trace` | Authenticated authorization boundaries; private diagnostic access with PII and credential redaction |
 | In-memory request trace and bounded event list | Durable operation/audit records and webhook receipt storage appropriate to recovery needs |
 | One invoice per engagement in the walk | One operation identity per intended invoice, allowing repeated work without duplicate retries |
-| Sandbox deposit, payout and requirement simulators | Real funding instructions, actual payout status and requirements that change on their own clock; no simulator calls outside sandbox |
+| Sandbox deposit, payout and requirement simulators | Real funding instructions, actual payout status and requirements that change on their own clock; no simulator calls outside sandbox (a live account answers them `403`) |
 | Fixed sample company and EUR examples | Selected account, actual buyer, currency and serving company from the API |
 
 The example intentionally displays some entered names, email addresses and

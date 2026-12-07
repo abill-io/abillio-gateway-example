@@ -46,6 +46,18 @@ First read `/me/session/` and verify the selected account is a sandbox.
 Use local secret configuration and made-up test details. The hosted demo is
 shared by visitors; do not use it as a private fixture.
 
+Sandbox specifics that look like failures but are not the integration's:
+
+- The payment simulators credit the serving company's demo-money account. An
+  environment without one answers `409` "… has no demo-money EUR account; a
+  sandbox payment cannot be simulated" – that is environment setup; report it
+  rather than work around it.
+- In the hosted popup a sandbox freelancer confirms a new payout method with
+  the fixed code `000000`, which the dialog names: their placeholder address
+  reads no mail. Only a sandbox placeholder takes it; a live account is always
+  mailed a random code.
+- The public hosted demo takes only `@example.com` addresses.
+
 Run only the sandbox mutations needed for the user's requested verification.
 `npm run smoke` creates a new invitation. With `SMOKE_ENGAGEMENT_ID` it also
 creates an invoice, funds a sandbox wallet, pays and simulates a payout.

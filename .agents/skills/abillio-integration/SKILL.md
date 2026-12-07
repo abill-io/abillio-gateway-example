@@ -104,6 +104,12 @@ sample's happy path does not implement all of them.
 - The API's account permissions do not replace authorization in the company's
   own application. Bind actions and returned IDs to the authenticated user
   and tenant.
+- Sandbox and live are different accounts with different keys. A key is
+  bound to the account it was issued for and that account is signed, so going
+  live takes a key issued on the live account; changing `X-Account` alone gets
+  `401`. On a live account every simulator answers `403` "Sandbox-only
+  endpoint." (a deployment older than 2026-12-07 answers `404` for the wallet
+  deposit, payout and requirement simulators).
 - The public demo has shared state and diagnostic screens. A real application
   needs private, scoped data and durable per-operation storage.
 - Build and validate locally first. Keep the example's production guard;
