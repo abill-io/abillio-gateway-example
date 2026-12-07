@@ -984,7 +984,7 @@ When the channel already exists, **Reconnect** sends
 `{ "destination": …, "secret": <the stored secret>, "is_enabled": true }` under
 a fresh key, on every press: it moves the channel when this server's URL
 changed (a quick tunnel gets a new one on every start), and it re-enables a
-channel Abillio disabled after ten failed deliveries in a row. This is the
+channel Abillio switched off after three days in which no delivery got through. This is the
 answer from the walk, which moved the channel after Start over and so also
 shows that the channel outlives a sandbox reset:
 
@@ -1085,7 +1085,8 @@ deduplicated, because every press is a new one. The receiver answers 200 at
 once. A delivery that fails a check stores nothing and shows up in the trace
 with the reason. A body that passes the checks but is neither an event nor a
 test delivery is answered 200 too and dropped, with a line in the trace: a 4xx
-would count as a failed delivery, and ten in a row disable the channel. The log
+would count as a failed delivery, and a channel that gets nothing through for
+three days is switched off. The log
 keeps the newest 200 events. During the walk the sample received, in order:
 the test delivery, `engagement.onboarding.started`, two
 `engagement.requirements_updated`, `engagement.onboarding.completed`,
@@ -1137,8 +1138,10 @@ pending `webhook_request` while a connect is under way, and `events`.
 **What can go wrong.** Without `PUBLIC_URL` the receiver answers 503, and the
 panel says how to get a public URL. While the channel points at a dead URL (a
 stopped tunnel), the test delivery answers 422 with the reason and real
-deliveries fail; Abillio retries a failed delivery after 5, 15 and 45 minutes
-and disables the channel after ten failures in a row. Press **Reconnect** as
+deliveries fail; Abillio retries a failed delivery ten times, waiting 1, 2, 4, 8,
+16 and 32 minutes, then 1, 2, 4 and 8 hours (11 attempts over about 16 hours),
+e-mails the account owner once when nothing has got through for 24 hours, and
+switches the channel off after three days. Press **Reconnect** as
 soon as the URL changes, or once the channel is disabled: it points the channel
 at this server again and re-enables it, as the dashboard would. A 401 from your
 own receiver means the body was changed before it was verified (a framework

@@ -1,4 +1,4 @@
-// The only module that talks to Abillio. Signing is the partner guide §1
+// The only module that talks to Abillio. Signing is the partner guide #auth
 // verbatim: four headers, Ed25519 over `{timestamp}{account}{method}{path}{body}`.
 // Everything else here exists so the page can show what was sent and what
 // came back, and so an error reads as the envelope Abillio returned.
@@ -41,7 +41,7 @@ export class AbillioError extends Error {
   // keyed request unknown, so its key has to be kept for the retry.
   // One case this cannot tell: a replay refused by the route's own checks
   // keeps their generic code (401 unauthorized, 403 forbidden, 404 not_found),
-  // and Abillio still holds the key then too (guide §2). Read as settled
+  // and Abillio still holds the key then too (guide #idempotency). Read as settled
   // here, it is forgotten: after a lost answer and then, say, a clock that
   // drifted past 300 seconds, the next press goes out under a new key. No
   // money moves twice that way (pay-invoice debits only what is still owed),
@@ -51,7 +51,7 @@ export class AbillioError extends Error {
   }
 }
 
-// `error.field_errors` comes in the shapes partner guide §3 lists: a map
+// `error.field_errors` comes in the shapes partner guide #errors lists: a map
 // field -> message (a domain validation, 400), a list of {path, message, code}
 // (a schema validation, 422), or null. Callers get one shape: field -> messages.
 function normaliseFieldErrors(raw: unknown): Record<string, string[]> {
@@ -90,7 +90,7 @@ function fieldKey(path: unknown): string {
 // The causes a developer meets first, said before they go looking elsewhere.
 function hintFor(status: number, code: string): string | null {
   // The idempotency layer's codes are about the key, not the request, whatever
-  // the status (a 403 among them), so they come first (guide §2 and §13). Only
+  // the status (a 403 among them), so they come first (guide #idempotency and #faq). Only
   // in_progress turns into a replay; the others answer the same for good. A
   // key too long for Abillio (idempotency_key_invalid) holds nothing, and the
   // sample's UUIDs never are.

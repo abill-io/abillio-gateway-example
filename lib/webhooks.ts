@@ -1,4 +1,4 @@
-// Partner guide §10, verbatim: `X-Timestamp` within 300 s, `X-Signature:
+// Partner guide #webhooks, verbatim: `X-Timestamp` within 300 s, `X-Signature:
 // t=<ts>,v1=<hex>`, v1 = HMAC-SHA256(secret, "<ts>." + raw body), compared
 // in constant time. The raw bytes matter: a body your framework re-serialised
 // is a different body.

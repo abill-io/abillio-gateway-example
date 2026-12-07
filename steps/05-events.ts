@@ -46,8 +46,8 @@ export const CHANNEL_NAME = 'gateway-example';
 //   so the next press is a new attempt;
 // - for a channel stored before this press, a PATCH that points it here and
 //   enables it: the tunnel may have restarted on a new URL, and Abillio
-//   disables a channel after ten failed deliveries in a row (guide §10), which
-//   only `is_enabled` undoes. It sets the destination, the stored secret and
+//   switches a channel off after three days in which nothing got through
+//   (guide, webhooks), which only `is_enabled` undoes. It sets the destination, the stored secret and
 //   `is_enabled`, so it comes out the same however often it is sent; each
 //   press sends it under a fresh key, like the test delivery: there is nothing
 //   to replay, and going back to an earlier URL always moves the channel. A
@@ -131,7 +131,7 @@ export type PollResult = { events: StoredEvent[]; changes: RowChange[] };
 // Whether an event is about the walk the state holds: it names the stored
 // session, engagement, invoice or payout. Not every verified delivery is: a
 // reset re-creates Abillio's demo freelancers through the real flows, so the
-// subscription also hears their invoice events (guide §13), and a walk left
+// subscription also hears their invoice events (guide #faq), and a walk left
 // behind (another freelancer joined, a Start over) still has events on the
 // way. Those are stored like any other, but they are not this walk's.
 export function aboutThisWalk(state: State, event: StoredEvent): boolean {

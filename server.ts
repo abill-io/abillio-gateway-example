@@ -90,7 +90,7 @@ export function createApp(deps: Deps): Hono {
   // hosted copy every visitor sees this page; the secret is what lets
   // someone forge a delivery, the key id is the credential's name, kept out
   // of sight like the rest of .env, and the link is the freelancer's to open
-  // (guide §9) and to act on (a first link: they agree; an update link: the
+  // (guide #gateway) and to act on (a first link: they agree; an update link: the
   // mailed code signs them in), so whoever took it from here first could act
   // on it before them. The account is the bound one, so the page gates its
   // buttons as the guard does.
@@ -561,8 +561,8 @@ export function createApp(deps: Deps): Hono {
     }
     // Signed with our secret, but neither an event nor a test delivery: the
     // guide's rule for what a receiver does not route on is to answer 2xx and
-    // drop it (§10). A 4xx would count as a failed delivery, and ten in a row
-    // disable the channel.
+    // drop it (guide, webhooks). A 4xx would count as a failed delivery, and a
+    // channel that gets nothing through for three days is switched off.
     const delivery = parseDelivery(raw);
     if (!delivery) {
       traceLine(200, 'dropped: signed correctly, but neither an event nor a test delivery');

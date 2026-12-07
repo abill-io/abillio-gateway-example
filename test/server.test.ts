@@ -49,7 +49,7 @@ test('the progress line and the rail read where the walk stands off the stored s
   };
   const invoice = (status: string) => ({ id: 'inv-1', number: 'DEMO-1', status, public_url: 'https://new.abillio.dev/invoice/x' });
   const event = { received_at: '2026-10-19T10:00:00.000Z', event_type: 'engagement.onboarding.started', data: { session_id: 's1' }, via: 'webhook' as const, dedupe_key: 'k' };
-  // What a reset sends about Abillio's demo freelancers (guide §13): a real
+  // What a reset sends about Abillio's demo freelancers (guide #faq): a real
   // event, about an engagement this walk never had.
   const demo = { received_at: '2026-10-19T10:00:00.000Z', event_type: 'engagement.invoice.paid', data: { engagement_id: 'e-demo', invoice_uuid: 'inv-demo' }, via: 'webhook' as const, dedupe_key: 'd' };
   const cases: { label: string; state: State; done: number; current: number | null; step2: string; facts?: string; expanded?: number }[] = [
@@ -142,7 +142,7 @@ test("GET /api/state returns the stored state as JSON, without the webhook secre
   // The key check stores the key id it was made with (the running one, or the
   // page would show no account at all); .env treats it as a secret.
   withSecret.account = sandboxState().account;
-  // The link is the freelancer's bearer credential until they act on it (guide §9).
+  // The link is the freelancer's bearer credential until they act on it (guide #gateway).
   const token = 't'.repeat(40) + 'wxyz';
   withSecret.freelancer = { email: 'anna@example.com', session_id: 's1', session_url: `https://new.abillio.dev/s/${token}`, engagement_id: null, engagement_status: null, can_be_paid: false, servicing_company_slug: null, requirements: null, reopened_after_session: null };
   const { app: app2 } = appWith((async () => ({})) as Api, memoryState(withSecret));
@@ -1376,7 +1376,7 @@ test('every Reconnect of a stored channel is a PATCH under a fresh key that poin
   const connected = sandboxState();
   connected.webhook = { channel_id: 'ch1', subscription_id: 'sub1', secret: 'a'.repeat(64), url: `${A}/webhooks/abillio` };
   const store = fileLikeState(connected);
-  // A first: the same URL, on a channel Abillio may have disabled after ten failed deliveries.
+  // A first: the same URL, on a channel Abillio may have switched off after three days without a delivery.
   for (const url of [A, B, A, B]) await pressConnect(appWith(fake.api, store, url).app);
   assert.deepEqual(fake.moves().map(m => JSON.parse(m.body)), [A, B, A, B].map(u => ({ destination: `${u}/webhooks/abillio`, secret: 'a'.repeat(64), is_enabled: true })));
   assert.equal(new Set(fake.moves().map(m => m.key)).size, 4, 'back to B is a new move, not a replay of the first one');
