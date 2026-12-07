@@ -179,9 +179,18 @@ Store the draft ID before issuing, so retrying issue cannot create another
 draft. Present all `error.blockers` when issuing is refused. Payment readiness
 alone does not prove permission to issue.
 
-A company's wallet pays invoices billed to that company. A third-party buyer
-requires the [intermediary flow](https://backend.abillio.dev/company-api/#intermediary).
+A company's wallet pays only invoices billed to its self-client: the client
+whose `company_account_id` is the company's own account id (`account.id` in
+`GET /me/session/`). For any other buyer `pay-invoice`, `payment-preview` and
+`batch-pay` answer `403 forbidden` "Not permitted." with no `capability` and
+no `blockers` – the invoice is not the company's to pay, so do not retry it or
+read it as a permission problem of the key. A third-party buyer pays its own
+invoice ([intermediary flow](https://backend.abillio.dev/company-api/#intermediary)).
 Do not pay through the company's wallet merely because it created the invoice.
+
+A Latvian client's registration number is checked against the real Latvian
+register, in a sandbox account too: use the client's real number, or a client
+from another country to try the call.
 
 Paying an invoice and sending the freelancer's payout are separate actions.
 Automatic payout may be blocked or absent. Match a returned payout to the
