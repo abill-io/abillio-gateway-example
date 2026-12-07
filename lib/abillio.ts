@@ -206,7 +206,9 @@ export function createApi(
       at: new Date(now()).toISOString(),
       method,
       path: url.pathname + url.search,
-      requestBody: redactForTrace(body ?? null, 'request'),
+      // On the public demo the visitor's own e-mail and names are masked in
+      // the request too: every other visitor reads this trace.
+      requestBody: redactForTrace(body ?? null, env.publicDemo ? 'response' : 'request'),
       status: null as number | null,
       responseBody: null as unknown,
       idempotencyKey: opts.idempotencyKey ?? null,

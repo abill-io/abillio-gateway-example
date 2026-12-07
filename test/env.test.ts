@@ -18,6 +18,8 @@ test('reads the key, defaults the url and port, keeps optional values empty', ()
   assert.equal(env.allowProduction, false, 'the write routes stay sandbox-only');
   assert.equal(loadEnv({ ...good, ALLOW_PRODUCTION: '1' }).allowProduction, true);
   assert.equal(loadEnv({ ...good, ALLOW_PRODUCTION: 'yes' }).allowProduction, false, 'only 1 opens it');
+  assert.equal(env.publicDemo, false, 'a copy is private unless it says otherwise');
+  assert.equal(loadEnv({ ...good, PUBLIC_DEMO: '1' }).publicDemo, true);
 });
 
 test('strips a trailing slash from the api url and the public url', () => {

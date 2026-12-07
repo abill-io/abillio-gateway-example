@@ -54,6 +54,11 @@ export class Trace {
     for (const fn of this.#listeners) fn(entry);
   }
 
+  // The nightly start over of the public demo forgets the calls with the walk.
+  clear(): void {
+    this.#entries = [];
+  }
+
   list(): TraceEntry[] {
     return [...this.#entries];
   }

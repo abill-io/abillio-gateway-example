@@ -16,6 +16,7 @@ const env: Env = {
   publicUrl: null,
   port: 4000,
   allowProduction: false,
+  publicDemo: false,
 };
 
 test('builds the message the backend builds and signs it the way the backend verifies', () => {

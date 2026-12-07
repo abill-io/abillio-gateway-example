@@ -10,6 +10,11 @@ export type Env = {
   port: number;
   // ALLOW_PRODUCTION=1: the step buttons may write to a production account.
   allowProduction: boolean;
+  // PUBLIC_DEMO=1: this is the public demo every visitor shares
+  // (demo.abillio.dev). The join page takes only an @example.com address, the
+  // page shows the freelancer's e-mail and names masked, and the walk starts
+  // over every night at 03:00 Riga time.
+  publicDemo: boolean;
 };
 
 const DEFAULT_API_URL = 'https://backend.abillio.dev/company-api/v1';
@@ -38,5 +43,6 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     publicUrl: publicUrl ? trimSlash(publicUrl) : null,
     port,
     allowProduction: (source.ALLOW_PRODUCTION ?? '').trim() === '1',
+    publicDemo: (source.PUBLIC_DEMO ?? '').trim() === '1',
   };
 }

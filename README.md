@@ -161,6 +161,7 @@ The settings live in `.env`, which the npm scripts load with `node --env-file`:
 | `PORT` | 4000 unless you say otherwise. |
 | `STATE_FILE` | Where the state lives; `data/state.json` unless you say otherwise. |
 | `ALLOW_PRODUCTION` | Leave it unset. `1` lets the buttons write to a production account (see [Keep it safe](#keep-it-safe)). |
+| `PUBLIC_DEMO` | Leave it unset. `1` marks a copy every visitor shares, as the [hosted demo](#hosted-demo) is: the join page takes only an `@example.com` address, the page masks the freelancer's e-mail and names, and the walk starts over every night. |
 
 The other commands: `npm test` runs the unit tests (no network; the signing and
 the webhook verification are checked against vectors produced by Abillio's own
@@ -191,12 +192,21 @@ Abillio runs one instance of this repo at https://demo.abillio.dev against a
 sandbox account, with real webhooks. Everyone sees the same walk; **Start over**
 resets it. It is the same code as this repo, pinned to a tag.
 
-The demo is shared, and so is what you type into it: the name and address on
-the join page show up for everyone who opens it after you, in the session
-status, in step 2, in the trace (the request body as typed, and the
-`GET /engagements/?search=<address>` lookup) and in `GET /api/state`. Keep the
-made-up name and the `@example.com` address the form suggests, and use test
-details in the popup; the join page says the same.
+The demo is shared, so it runs with `PUBLIC_DEMO=1` and keeps what one visitor
+types away from the next:
+
+- The join page takes only an `@example.com` address, a domain reserved for
+  examples; any other is refused before Abillio is called.
+- The freelancer's address shows masked (`a***@example.com`) in the session
+  status, in step 2 and in `GET /api/state`; in the trace the request's e-mail
+  and names read `[redacted]`, as Abillio's answers already do; and received
+  events read the same way (any copy does that).
+- At 03:00 Riga time every night the walk starts over, as **Start over** does,
+  and the trace is cleared with it.
+
+The `GET /engagements/?search=<address>` lookup still shows the address in the
+trace's path, which is why only `@example.com` is taken. Use test details in
+the popup; the join page says the same.
 
 ## Keep it safe
 

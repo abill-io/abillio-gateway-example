@@ -7,7 +7,8 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { csrf } from 'hono/csrf';
 import { streamSSE } from 'hono/streaming';
-import { AbillioError, createApi, type Api } from './lib/abillio.ts';
+import { AbillioError, createApi, redactForTrace, type Api } from './lib/abillio.ts';
+import { scheduleNightly } from './lib/nightly.ts';
 import { loadEnv } from './lib/env.ts';
 import { startedAsScript } from './lib/script.ts';
 import { appendEvent, defaultState, forgetIdempotencyKey, loadState, updateState, type KeyedOptions, type State, type Store, type StoredEvent } from './lib/store.ts';
@@ -44,7 +45,19 @@ export type Deps = {
   // stored key check counts only for the same two.
   keyId: string;
   account: string;
+  // PUBLIC_DEMO=1 (lib/env.ts): the public demo every visitor shares.
+  publicDemo?: boolean;
 };
+
+// The only domain the public demo's join page takes: reserved for examples
+// (RFC 2606), so nobody's real address is typed into a page everyone reads.
+const PUBLIC_DEMO_DOMAIN = 'example.com';
+
+// An address as the public demo shows it: the first letter and the domain.
+export function maskEmail(email: string): string {
+  const at = email.lastIndexOf('@');
+  return at < 1 ? '[redacted]' : `${email[0]}***${email.slice(at)}`;
+}
 
 export function createApp(deps: Deps): Hono {
   const app = new Hono();
@@ -100,7 +113,10 @@ export function createApp(deps: Deps): Hono {
     return {
       ...s,
       account: account && { ...account, key_id: mask(account.key_id) },
-      freelancer: s.freelancer && { ...s.freelancer, session_url: mask(s.freelancer.session_url) },
+      freelancer: s.freelancer && { ...s.freelancer, session_url: mask(s.freelancer.session_url), email: deps.publicDemo ? maskEmail(s.freelancer.email) : s.freelancer.email },
+      // What Abillio sent is Abillio's data, like its answers in the trace: the
+      // keys named for personal data read [redacted] (Q131 B).
+      events: s.events.map(e => ({ ...e, data: redactForTrace(e.data, 'response') as StoredEvent['data'] })),
       webhook: s.webhook && { ...s.webhook, secret: mask(s.webhook.secret) },
       webhook_request: s.webhook_request && { ...s.webhook_request, secret: mask(s.webhook_request.secret) },
     };
@@ -314,6 +330,9 @@ export function createApp(deps: Deps): Hono {
   app.post('/join', async c => {
     const form = Object.fromEntries((await c.req.formData()).entries()) as Record<string, string>;
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email ?? '')) return c.text('e-mail looks wrong', 422);
+    if (deps.publicDemo && form.email.split('@').pop()?.toLowerCase() !== PUBLIC_DEMO_DOMAIN) {
+      return c.text(`This demo is public: everyone who opens it sees what you type. Use an @${PUBLIC_DEMO_DOMAIN} address.`, 422);
+    }
     const locale = form.locale === 'en' ? 'en' : 'lv';
     const state = deps.state.load();
     const join: JoinForm = { first_name: form.first_name ?? '', last_name: form.last_name ?? '', email: form.email, tax_country: form.tax_country || 'LV', locale };
@@ -658,27 +677,32 @@ export function createApp(deps: Deps): Hono {
   // holds the walk.
   app.post('/reset', async c => {
     try {
-      await deps.api('POST', '/accounts/sandbox/reset', undefined, { idempotencyKey: randomUUID() });
+      await startOver(deps);
     } catch (err) {
       return render(c, err);
     }
-    // The account belongs to the key, not to the walk, so it stays, and the
-    // next walk needs no new key check. The webhook channel and subscription
-    // are the account's, not demo data, so they outlive the reset and are
-    // kept, with a request still pending from a connect that stopped mid-way
-    // and the keys it went out under: re-sent under a new key, that request
-    // would create a second channel or subscription. Everything else starts
-    // over.
-    deps.state.update(s => {
-      const idempotency: Record<string, string> = {};
-      for (const action of Object.values(WEBHOOK_ACTIONS)) if (s.idempotency[action]) idempotency[action] = s.idempotency[action];
-      const keep = { account: s.account, webhook: s.webhook, webhook_request: s.webhook_request, idempotency };
-      Object.assign(s, defaultState(), keep);
-    });
     return c.redirect('/', 302);
   });
 
   return app;
+}
+
+// Abillio puts the sandbox's demo data back, then the sample forgets the walk.
+// The account belongs to the key, not to the walk, so it stays, and the next
+// walk needs no new key check. The webhook channel and subscription are the
+// account's, not demo data, so they outlive the reset and are kept, with a
+// request still pending from a connect that stopped mid-way and the keys it
+// went out under: re-sent under a new key, that request would create a second
+// channel or subscription. Everything else starts over. A refused reset
+// throws before anything is forgotten.
+export async function startOver(deps: Pick<Deps, 'api' | 'state'>): Promise<void> {
+  await deps.api('POST', '/accounts/sandbox/reset', undefined, { idempotencyKey: randomUUID() });
+  deps.state.update(s => {
+    const idempotency: Record<string, string> = {};
+    for (const action of Object.values(WEBHOOK_ACTIONS)) if (s.idempotency[action]) idempotency[action] = s.idempotency[action];
+    const keep = { account: s.account, webhook: s.webhook, webhook_request: s.webhook_request, idempotency };
+    Object.assign(s, defaultState(), keep);
+  });
 }
 
 function originOf(url: string | null): string | null {
@@ -692,9 +716,11 @@ function originOf(url: string | null): string | null {
 
 export function main(): void {
   const env = loadEnv();
+  const api = createApi(env);
+  const state: Store = { load: () => loadState(), update: fn => updateState(fn) };
   const app = createApp({
-    api: createApi(env),
-    state: { load: () => loadState(), update: fn => updateState(fn) },
+    api,
+    state,
     trace: processTrace,
     publicUrl: env.publicUrl,
     port: env.port,
@@ -708,7 +734,16 @@ export function main(): void {
     allowProduction: env.allowProduction,
     keyId: env.keyId,
     account: env.account,
+    publicDemo: env.publicDemo,
   });
+  // The public demo starts over every night at 03:00 Riga time, the trace with
+  // it (Q131 C); a run that fails is tried again the next night.
+  if (env.publicDemo) {
+    scheduleNightly(async () => {
+      await startOver({ api, state });
+      processTrace.clear();
+    });
+  }
   serve({ fetch: app.fetch, port: env.port }, info => {
     console.log(`Abillio gateway example on http://localhost:${info.port}` + (env.publicUrl ? ` (public: ${env.publicUrl})` : ' (no PUBLIC_URL: webhooks off, polling on)'));
   });
